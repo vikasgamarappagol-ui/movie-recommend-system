@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Movie Recommendation System</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Poppins", sans-serif;
+      height: 100vh;
+      background: radial-gradient(circle at bottom right, #8b1fd6, #06071a 60%, #000 100%);
+      color: #fff;
+      overflow-x: hidden;
+    }
+    .screen {
+      display: flex;
+      height: 100vh;
+      padding: 40px 60px;
+      position: relative;
+    }
+    .screen::after {
+      content: "";
+      position: absolute;
+      left: 50%; top: 30px; bottom: 30px;
+      width: 1px; background: rgba(255,255,255,0.1);
+    }
+    .left, .right {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .heading {
+      font-size: 46px;
+      font-weight: 700;
+      color: #ff3cda;
+      line-height: 1.15;
+      margin-bottom: 20px;
+    }
+    .subheading {
+      font-size: 14px;
+      opacity: .7;
+      margin-bottom: 40px;
+    }
+
+    /* Upload box */
+    .upload-card {
+      width: 380px; height: 230px;
+      border-radius: 26px;
+      border: 1px dashed rgba(255,255,255,0.3);
+      background: rgba(255,255,255,0.05);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .upload-card:hover { background: rgba(255,255,255,0.1); }
+
+    .upload-text { text-align: center; }
+    .upload-text h3 { font-size: 15px; font-weight: 500; margin-bottom: 4px; }
+    .upload-text p { font-size: 12px; opacity: .7; }
+
+    /* Right side */
+    .right-content {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .movie-icon {
+      width: 60px; height: 45px;
+      border: 3px solid rgba(255,255,255,0.5);
+      border-radius: 8px; margin: 0 auto 15px; position: relative;
+    }
+    .right-text {
+      font-size: 15px;
+      opacity: .7;
+      margin-top: 10px;
+      margin-bottom: 10px;
+    }
+
+    /* output table (now on RIGHT side) */
+    #output {
+      margin-top: 20px;
+      max-height: 300px;
+      overflow-y: auto;
+      background: rgba(255,255,255,0.05);
+      padding: 15px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.1);
+      font-size: 12px;
+      width: 100%;
+      text-align: left;
+    }
+    table { width: 100%; border-collapse: collapse; color: #fff; }
+    th, td { padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+    th { background: rgba(255,255,255,0.1); position: sticky; top: 0; }
+    .status {
+      margin-top: 10px;
+      font-size: 12px;
+      opacity: 0.8;
+    }
+  </style>
+</head>
+<body>
+
+<div class="screen">
+
+  <!-- LEFT SIDE -->
+  <div class="left">
+      <div class="heading">Movie<br>Recommendation<br>System</div>
+      <div class="subheading">Upload your movie dataset and discover cluster-based groups.</div>
+
+      <label for="fileInput">
+        <div class="upload-card">
+            <div class="upload-text">
+                <h3>Upload Dataset (.csv files only)</h3>
+                <p>Must contain: title, popularity, vote_average, vote_count</p>
+            </div>
+        </div>
+      </label>
+
+      <!-- hidden file input -->
+      <input type="file" id="fileInput" accept=".csv" style="display:none;">
+
+      <div class="status" id="statusText"></div>
+  </div>
+
+  <!-- RIGHT SIDE (OUTPUT HERE) -->
+  <div class="right">
+      <div class="right-content">
+          <div class="movie-icon"></div>
+          <div class="right-text" id="rightText">
+              Clustered movie data will appear here after upload.
+          </div>
+          <!-- output area now on the RIGHT -->
+          <div id="output"></div>
+      </div>
+  </div>
+
+</div>
+
+<script>
+const fileInput   = document.getElementById("fileInput");
+const outputDiv   = document.getElementById("output");
+const statusText  = document.getElementById("statusText");
+const rightText   = document.getElementById("rightText");
+
+fileInput.addEventListener("change", function (e) {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    if (!file.name.endsWith(".csv")) {
+        alert("Please upload a valid CSV file");
+        return;
+    }
+
+    statusText.textContent = "Uploading & processing...";
+    rightText.textContent  = "Processing your dataset...";
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    fetch("/api/upload", {
+        method: "POST",
+        body: formData
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.error) {
+            statusText.textContent = "Error: " + data.error;
+            rightText.textContent  = "Upload failed.";
+            outputDiv.innerHTML = "";
+            return;
+        }
+
+        statusText.textContent =
+          `Processed successfully. Showing first ${data.rows.length} movies. Clusters: ${data.cluster_count}`;
+        rightText.textContent = "Clustered movie data:";
+
+        const columns = data.columns;
+        const rows = data.rows;
+
+        let html = "<table><thead><tr>";
+        columns.forEach(col => {
+            html += `<th>${col}</th>`;
+        });
+        html += "</tr></thead><tbody>";
+
+        rows.forEach(r => {
+            html += "<tr>";
+            r.forEach(cell => {
+                html += `<td>${cell}</td>`;
+            });
+            html += "</tr>";
+        });
+
+        html += "</tbody></table>";
+        outputDiv.innerHTML = html;
+    })
+    .catch(err => {
+        console.error(err);
+        statusText.textContent = "An error occurred while processing the file.";
+        rightText.textContent  = "An error occurred.";
+        outputDiv.innerHTML = "";
+    });
+});
+</script>
+
+</body>
+</html>
